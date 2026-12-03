@@ -24,7 +24,8 @@ def fields(value, *names):
 
 
 def identifier(value, name):
-    if not isinstance(value, str) or not value.isprintable() or value != value.strip():
+    if (not isinstance(value, str) or value == '' or not value.isprintable()
+            or value != value.strip()):
         raise Problem(400, 'invalid_identifier', f'{name} must be a nonempty printable string')
     return value
 

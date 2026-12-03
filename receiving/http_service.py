@@ -1,8 +1,10 @@
 import argparse
 from http.server import ThreadingHTTPServer
 
+from airorder import service as air_order
+from airorder.contract import parse_action_args
+from airorder.ledger import initialize_air_order
 from monitor.partition import initialize_partitions, set_partition
-from monitor.play import play_beat
 from monitor.receipts import initialize_receipts, read_receipt
 from receiving.accept import accept_beat
 from receiving.copies import initialize_copies
@@ -16,15 +18,30 @@ class ReceivingHttpHandler(JsonHandler):
     operations = {
         '/receive': (accept_beat, ('session', 'beat', 'envelope')),
         '/partition': (set_partition, ('session', 'state')),
-        '/play': (play_beat, ('session', 'beat', 'request_id')),
     }
-    post_routes = {'/receive', '/partition', '/play', '/close'}
-    get_routes = {'/receipt', '/report'}
+    post_routes = {
+        '/receive', '/partition', '/play', '/close',
+        '/air-order', '/air-order/register', '/air-order/witness',
+    }
+    get_routes = {'/receipt', '/report', '/air-order'}
 
     def dispatch(self, connection, path, args):
         if path == '/close':
             fields(args, 'session', 'first', 'last', 'report_id')
             return close_session(connection, self.server.bridge_url, **args)
+        if path == '/play':
+            values, offline = parse_action_args(args, ('session', 'beat', 'request_id'))
+            return air_order.play_action(
+                connection, self.server.bridge_url,
+                values['session'], values['beat'], values['request_id'], offline)
+        if path == '/air-order':
+            if self.command == 'GET':
+                return air_order.read_review(connection, self.server.bridge_url, args)
+            return air_order.submit_review(connection, self.server.bridge_url, args)
+        if path == '/air-order/register':
+            return air_order.register(connection, args)
+        if path == '/air-order/witness':
+            return air_order.witness(connection, args)
         if path == '/receipt':
             fields(args, 'session', 'request_id')
             session = identifier(args['session'], 'session')
@@ -52,6 +69,7 @@ def serve_receiving(db_path, bridge_url, port=0, handler_class=ReceivingHttpHand
         initialize_partitions(connection)
         initialize_receipts(connection)
         initialize_reports(connection)
+        initialize_air_order(connection)
     server = ThreadingHTTPServer(('127.0.0.1', port), handler_class)
     server.db_path = db_path
     server.bridge_url = bridge_url

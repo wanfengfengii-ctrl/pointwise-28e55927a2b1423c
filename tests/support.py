@@ -67,6 +67,7 @@ class Radio:
     def start_bridge(self):
         self.bridge_service = LiveServer(serve_bridge(self.bridge_db, self.bridge_port))
         self.bridge_port = self.bridge_service.port
+        self._wire_site_url()
 
     def start_site(self):
         fixture = self
@@ -85,6 +86,11 @@ class Radio:
         address = f'http://127.0.0.1:{self.bridge_port}'
         self.site_service = LiveServer(serve_receiving(self.site_db, address, self.site_port, TransportHandler))
         self.site_port = self.site_service.port
+        self._wire_site_url()
+
+    def _wire_site_url(self):
+        if self.bridge_service is not None and self.site_service is not None:
+            self.bridge_service.server.site_url = f'http://127.0.0.1:{self.site_port}'
 
     def stop_bridge(self):
         if self.bridge_service is not None:

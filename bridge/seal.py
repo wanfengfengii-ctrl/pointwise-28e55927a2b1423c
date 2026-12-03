@@ -1,5 +1,6 @@
 import json
 
+from airorder.ledger import record_home_program
 from bridge.coverage import check_coverage
 from bridge.program_mix import mix_program, read_program, store_program
 from radio_runtime import Problem, beat_number, encode, identifier, opening_identity, seal_identity, transaction
@@ -26,7 +27,7 @@ def read_seal(connection, session, beat):
     return {'program': read_program(connection, session, beat), 'envelope': json.loads(row['envelope'])}
 
 
-def seal_beat(connection, session, beat):
+def seal_beat(connection, session, beat, air=None):
     identifier(session, 'session')
     beat_number(beat)
     with transaction(connection):
@@ -50,4 +51,6 @@ def seal_beat(connection, session, beat):
             'INSERT INTO sealed_beats(session, beat, envelope) VALUES (?, ?, ?)',
             (session, beat, encode(envelope)),
         )
+        if air is not None:
+            record_home_program(connection, air, program)
         return {'program': program, 'envelope': envelope}
